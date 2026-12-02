@@ -6,9 +6,7 @@
         "indexes": [[70, 71, 72], [74, 75, 76], 92, 99],
         "transforms": [{
             "functions": [
-                { "join": ["\n"] },
-                { "replaceAll": ["A\n", "Register A: "]},
-                { "replaceAll": ["\n", "\nRegister B: 0\nRegister C: 0\n\nProgram: "]},
+                { "format": ["Register {0}: {1}\nRegister B: 0\nRegister C: 0\n\nProgram: {2}"] },
                 { "split": ["\n"]}
             ], "appliesTo": [0, 1]
         }]

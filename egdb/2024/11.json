@@ -1,12 +1,12 @@
 {
     "reason": "Irregular format",
-    "part1length": 2,
+    "part1length": 1,
     "inputs": {
         "selector": "code",
         "indexes": [18],
         "transforms": [{
             "functions": [
-                { "slice": ["1", "2"] }
+                { "slice": [1, 2] }
             ], "appliesTo": [0]
         }]
     },

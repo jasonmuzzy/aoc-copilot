@@ -9,9 +9,9 @@
                 { "at": [0] },
                 { "match": ["generator.*\\d+", "g"] },
                 { "at": [0] },
-                { "replaceAll": ["generator", "Generator"] },
-                { "replaceAll": ["uses", "starts with"] },
-                { "split": [", while "] }
+                { "match": ["\\d+", "g"] },
+                { "format": ["Generator A starts with {0}\nGenerator B starts with {1}"] },
+                { "split": ["\n"] }
             ], "appliesTo": [0, 1]
         }]
     },

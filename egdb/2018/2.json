@@ -11,7 +11,7 @@
         "transforms": [{
             "functions": [
                 { "split": [" "] },
-                { "at": ["-1"] }
+                { "at": [-1] }
             ],
             "appliesTo": [0]
         }]

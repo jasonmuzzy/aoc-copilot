@@ -11,7 +11,7 @@
         "transforms": [{
             "functions": [
                 { "map": [[{ "parseInt": [] }]] },
-                { "reduce": [[{ "add": [] }]] },
+                { "sum": [] },
                 { "toString": [] }
             ], "appliesTo": [3]
         }]

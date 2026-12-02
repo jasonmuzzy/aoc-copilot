@@ -8,7 +8,7 @@
             "functions": [
                 { "at": [0] },
                 { "substring": [7] },
-                { "match": [".*", "g"] }
+                { "wrap": [] }
             ],
             "appliesTo": [3, 4]
         }]

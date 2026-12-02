@@ -75,6 +75,24 @@ You can override this location by setting `CACHE_DIR` in your `.env` file:
 CACHE_DIR=/custom/path/to/cache
 ```
 
+Puzzle retrieval also caches the site's stylesheets and favicon for local previews.
+Stylesheet versions are tracked independently in `static/version` (default) and
+`static/highcontrast-version` (high contrast). The favicon is saved as
+`static/favicon.png` and downloaded only when missing. Downloaded and cached puzzle
+HTML uses relative links to these cached assets. Existing cached puzzle files
+are rewritten lazily when retrieved, including when `NO_HTTP` is enabled; files
+whose links are already up to date are not rewritten.
+
+Run `aoc-copilot migrate-cache` to refresh all three static assets and update
+asset links in existing cached puzzle HTML. The refresh requires network access;
+if it fails, puzzle files are not changed. The command can safely be run again.
+
+To refresh these shared files explicitly, run `aoc-copilot refresh style.css`,
+`aoc-copilot refresh highcontrast.css`, or `aoc-copilot refresh favicon.png`.
+Run `aoc-copilot refresh static` to refresh all three.
+Refreshing a stylesheet retrieves its current version from the site's homepage
+and updates its version marker.
+
 <a id="corporate-networks-and-self-signed-certificates"></a>
 ### Corporate Networks and Self-Signed Certificates (Optional)
 

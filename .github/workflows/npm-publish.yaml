@@ -1,87 +1,46 @@
 name: Release and Publish to NPM
 
-# Usage (assuming changes are already committed and pushed to main):
-# 1. git tag vM.m.p -m "aoc-copilot vM.m.p"
-# 2. git push origin vM.m.p
+# npm version patch --no-git-tag-version
+# Then commit package.json and package-lock.json with matching versions, then
+# publish a GitHub release with a matching tag (e.g. v1.2.3).
 
 on:
-  push:
-    tags:
-      - 'v*'  # Triggers on tags that start with "v"
+  release:
+    types: [published]
 
 jobs:
   release:
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+      id-token: write
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      with:
-        fetch-depth: 0  # Fetch all history for all branches
 
     - name: Set up Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '22'  # Specify your Node.js version here
+        node-version: '24'
+        registry-url: 'https://registry.npmjs.org'
+
+    - name: Verify release version
+      run: |
+        VERSION=$(node -p "require('./package.json').version")
+        LOCK_VERSION=$(node -p "require('./package-lock.json').version")
+        LOCK_ROOT_VERSION=$(node -p "require('./package-lock.json').packages[''].version")
+        if [ "$GITHUB_REF_NAME" != "v$VERSION" ] || [ "$LOCK_VERSION" != "$VERSION" ] || [ "$LOCK_ROOT_VERSION" != "$VERSION" ]; then
+          echo "Release tag, package.json, and package-lock.json versions must match."
+          exit 1
+        fi
 
     - name: Install dependencies
       run: npm ci
 
-    - name: Get version from tag
-      id: get_version
-      run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
-
-    - name: Update package.json version
-      run: |
-        npm version $VERSION --no-git-tag-version
-
-    - name: Commit package.json changes
-      run: |
-        git config --local user.email "action@github.com"
-        git config --local user.name "GitHub Action"
-        git add package.json
-        git commit -m "chore(release): update version to $VERSION"
-
     - name: Build the project
       run: npm run build
 
-    - name: Get branch from tag
-      id: get_branch
-      run: |
-        TAG_COMMIT=$(git rev-list -n 1 $GITHUB_REF)
-        
-        # Fetch all remote branches
-        git fetch --all
-        
-        # Show all branches to debug
-        echo "Available branches:"
-        git branch -a
-        
-        # Find the branches that contain the tag commit
-        BRANCHES=$(git branch -r --contains $TAG_COMMIT | grep -v 'HEAD' | awk '{print $1}' | sed 's/origin\///')
-        
-        # Check if branches were found and set BRANCH_NAME
-        if [ -z "$BRANCHES" ]; then
-          echo "No branches found containing the tag commit."
-          exit 1
-        fi
-        
-        # Take the first branch found
-        BRANCH_NAME=$(echo "$BRANCHES" | head -n 1)
-        echo "BRANCH_NAME=$BRANCH_NAME" >> $GITHUB_ENV
-
-    - name: Push changes back to the repository
-      run: |
-        echo "Pushing to branch: $BRANCH_NAME"
-        git push origin HEAD:$BRANCH_NAME
-
-    - name: Set NPM auth token
-      run: npm set //registry.npmjs.org/:_authToken=${{ secrets.NPM_TOKEN }}
-
     - name: Publish to NPM
-      env:
-        NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-      run: |
-        npm publish
+      run: npm publish

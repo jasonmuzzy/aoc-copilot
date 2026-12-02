@@ -3,7 +3,8 @@ import { createInterface } from 'node:readline/promises';
 
 import { load } from 'cheerio';
 
-import { read, write } from './cache';
+import { read, remove, write } from './cache';
+import { rewriteAssetLinks } from './cacheMigration';
 import { cookieSteps, errExpiredSessionCookie, request } from './httpsPromisfied';
 import * as stats from './stats';
 
@@ -96,36 +97,87 @@ async function getLeaderboard(year: number, id: string, refreshIfPossible = fals
     return JSON.parse(json) as Leaderboard;
 }
 
+const stylesheets = [
+    { file: 'style.css', versionFile: 'version', versionPattern: /\/static\/style\.css\?(\d+)/ },
+    { file: 'highcontrast.css', versionFile: 'highcontrast-version', versionPattern: /\/static\/highcontrast\.css\?(\d+)/ }
+] as const;
+
 async function getPuzzle(year: number, day: number, forceRefresh = false) {
-    const no_http = process.env.NO_HTTP?.toLowerCase() ?? 'false';
+    const no_http = ['1', 'true'].includes(process.env.NO_HTTP?.toLowerCase() ?? 'false');
     await validateYearDay(year, day);
+    const filePath = `${year}/puzzles/${day}.html`;
     let puzzle = '';
-    try {
-        if (forceRefresh) throw new Error('Force refresh');
-        puzzle = await read(`${year}/puzzles/${day}.html`);
-    } catch (err) {
+    let downloaded = forceRefresh;
+    if (!forceRefresh) {
+        try {
+            puzzle = await read(filePath);
+        } catch (error) {
+            if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+            downloaded = true;
+        }
+    }
+    if (downloaded) {
         puzzle = await request('GET', `/${year}/day/${day}`, process.env.AOC_SESSION_COOKIE!, process.env.CERTIFICATE);
         const $ = load(puzzle);
         const login = $(`a[href="/${year}/auth/login"]`);
         if (login.length > 0) throw new Error(errExpiredSessionCookie);
-        await write(`${year}/puzzles/${day}.html`, puzzle);
-        await stats.startPart1(year, day);
     }
-    // Get stylesheet for preview
-    const [sitev] = (puzzle.match(/(?<=style.css\?)\d+/g) ?? ['']);
-    const cachev = await (async () => {
+    const rewritten = rewriteAssetLinks(puzzle);
+    if (downloaded || rewritten !== puzzle) await write(filePath, rewritten);
+    puzzle = rewritten;
+    if (downloaded) await stats.startPart1(year, day);
+    if (no_http) return puzzle;
+
+    // Get stylesheets and favicon for preview
+    for (const { file, versionFile, versionPattern } of stylesheets) {
+        const version = puzzle.match(versionPattern)?.[1];
+        if (version === undefined) continue;
+        let cachedVersion = '';
         try {
-            return await read('/static/version');
-        } catch {
-            return '';
+            cachedVersion = await read(`static/${versionFile}`);
+        } catch (error) {
+            if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
         }
-    })();
-    if (cachev != sitev && !no_http) { // Get CSS if it doesn't exist or is an older version
-        const css = await request('GET', `/static/style.css?${sitev}`, process.env.AOC_SESSION_COOKIE!, process.env.CERTIFICATE);
-        await write(`static/style.css`, css);
-        await write(`static/version`, sitev);
+        if (cachedVersion !== version) {
+            const css = await request('GET', `/static/${file}?${version}`, process.env.AOC_SESSION_COOKIE!, process.env.CERTIFICATE);
+            await write(`static/${file}`, css);
+            await write(`static/${versionFile}`, version);
+        }
+    }
+    let hasFavicon = true;
+    try {
+        await read('static/favicon.png');
+    } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+        hasFavicon = false;
+    }
+    if (!hasFavicon) {
+        const favicon = await request('GET', '/favicon.png', process.env.AOC_SESSION_COOKIE!, process.env.CERTIFICATE, undefined, 'buffer');
+        await write('static/favicon.png', favicon);
     }
     return puzzle;
+}
+
+async function refreshPreviewAsset(file: 'style.css' | 'highcontrast.css' | 'favicon.png' | 'static') {
+    const selectedStylesheets = stylesheets.filter(stylesheet => file === 'static' || file === stylesheet.file);
+    if (selectedStylesheets.length > 0) {
+        const homepage = await request('GET', '/', process.env.AOC_SESSION_COOKIE!, process.env.CERTIFICATE);
+        const versionedStylesheets = selectedStylesheets.map(stylesheet => {
+            const version = homepage.match(stylesheet.versionPattern)?.[1];
+            if (version === undefined) throw new Error(`Could not find the version of ${stylesheet.file} on the Advent of Code homepage`);
+            return { ...stylesheet, version };
+        });
+        for (const { file: stylesheet, versionFile, version } of versionedStylesheets) {
+            const css = await request('GET', `/static/${stylesheet}?${version}`, process.env.AOC_SESSION_COOKIE!, process.env.CERTIFICATE);
+            await remove(`static/${versionFile}`);
+            await write(`static/${stylesheet}`, css);
+            await write(`static/${versionFile}`, version);
+        }
+    }
+    if (file === 'favicon.png' || file === 'static') {
+        const favicon = await request('GET', '/favicon.png', process.env.AOC_SESSION_COOKIE!, process.env.CERTIFICATE, undefined, 'buffer');
+        await write('static/favicon.png', favicon);
+    }
 }
 
 function ms(wait: string) {
@@ -304,6 +356,7 @@ export {
     getInput,
     getLeaderboard,
     getPuzzle,
+    refreshPreviewAsset,
     hms,
     Incorrect,
     isNumChar,

@@ -7,12 +7,20 @@ import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
 
 import { CACHE_DIR } from './cache';
+import { migrateCache } from './cacheMigration';
 import { defaultSearchStrategy, getExamples } from './examples';
-import { getInput, getLeaderboard, getPuzzle, validateYearDay } from './site'
+import { getInput, getLeaderboard, getPuzzle, refreshPreviewAsset, validateYearDay } from './site'
 import { print, sync } from './stats';
 import { dumpExample } from './runner';
 
 yargs(hideBin(process.argv))
+    .command('migrate-cache', 'Refresh static assets and update cached puzzle links', () => {}, async (argv) => {
+        if (argv.verbose) console.info(argv);
+        console.info('Refreshing static assets...');
+        await refreshPreviewAsset('static');
+        const updated = await migrateCache(CACHE_DIR, file => console.info(`Updated ${file}`));
+        console.info(`Updated ${updated} puzzle file(s).`);
+    })
     .command(['index <year> <day> [selector]', 'search'], 'list the indexes and values of a selector within a puzzle; useful for searching for examples', (yargs) => {
         return yargs
             .positional('year', {
@@ -53,10 +61,10 @@ yargs(hideBin(process.argv))
             console.info(`\x1b[36m${i.toString().padStart(3, '0') + ': '}\x1b[0m ${text.includes('\n') ? matches + '\n' + text : text + '  ' + matches}`);
         }
     })
-    .command(['refresh <file> <year> [day]', 'download'], 'Refresh (re-download) a cached file.  NOTE:  Leaderboard refresh is throttled to once every 15 minutes.', (yargs) => {
+    .command(['refresh <file> [year] [day]', 'download'], 'Refresh (re-download) a cached file.  NOTE:  Leaderboard refresh is throttled to once every 15 minutes.', (yargs) => {
         return yargs
             .positional('file', {
-                choices: ['puzzle', 'input', 'leaderboard'],
+                choices: ['puzzle', 'input', 'leaderboard', 'static', 'style.css', 'highcontrast.css', 'favicon.png'],
                 describe: 'File to refresh',
                 type: 'string'
             })
@@ -75,6 +83,12 @@ yargs(hideBin(process.argv))
             });
     }, async (argv) => {
         if (argv.verbose) console.info(argv);
+        if (argv.file === 'static' || argv.file === 'style.css' || argv.file === 'highcontrast.css' || argv.file === 'favicon.png') {
+            process.stdout.write(`Refresh ${argv.file}... `);
+            await refreshPreviewAsset(argv.file);
+            console.info('Done');
+            return;
+        }
         try {
             await validateYearDay(argv.year, argv.file === 'leaderboard' ? 1 : argv.day);
         } catch (err) {
@@ -274,6 +288,10 @@ yargs(hideBin(process.argv))
         ['$0 index 2023 10 "code, em"', 'index puzzle year 2023 day 10 for selector "code, em"'],
         ['$0 refresh puzzle 2022 5', 'refresh puzzle year 2022 day 5'],
         ['$0 refresh input 2021 4', 'refresh input for year 2021 day 4'],
+        ['$0 refresh static', 'refresh both stylesheets and the favicon'],
+        ['$0 refresh style.css', 'refresh the default stylesheet'],
+        ['$0 refresh highcontrast.css', 'refresh the high-contrast stylesheet'],
+        ['$0 refresh favicon.png', 'refresh the favicon'],
         ['$0 refresh stats 2023 10', 'refresh stats for year 2023 day 10'],
         ['$0 stats-print 2024', 'print stats for 2024'],
         ['$0 stats-sync 2024 --leaderboard-id 1234567 --member-id 9876543', 'sync local stats with 2024 leaderboard 1234567 member 9876543'],

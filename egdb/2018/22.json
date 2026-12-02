@@ -6,8 +6,9 @@
         "indexes": [[9, 44, 10, 45], [9, 44, 10, 45]],
         "transforms": [{
             "functions": [
-                { "join": [": "] },
-                { "split": [": coordinates of the "] }
+                { "map": [[{ "replaceAll": ["coordinates of the ", ""] }]] },
+                { "format": ["{0}: {1}\n{2}: {3}"] },
+                { "split": ["\n"] }
             ],
             "appliesTo": [0, 1]
         }]

@@ -15,7 +15,7 @@
                     { "replaceAll": ["one", "1"] },
                     { "parseInt": [] }
                 ]] },
-                { "reduce": [[{ "add": [] }]] },
+                { "sum": [] },
                 { "toString": [] }
             ], "appliesTo": [0, 1]
         }]

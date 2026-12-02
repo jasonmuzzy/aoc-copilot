@@ -6,14 +6,6 @@
         "indexes": [0]
     },
     "answers": {
-        "selector": "article:first li",
-        "indexesOrLiterals": [0],
-        "transforms": [{
-            "functions": [
-                { "length": [] },
-                { "toString": [] }
-            ],
-            "appliesTo": [0]
-        }]
+        "indexesOrLiterals": ["0"]
     }
 }

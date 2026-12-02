@@ -7,7 +7,7 @@
         "transforms": [{
             "functions": [
                 { "join": [""] },
-                { "match": [".*", "g"] }
+                { "wrap": [] }
             ], "appliesTo": [0, 1]
         }]
     },

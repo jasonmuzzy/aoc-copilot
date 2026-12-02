@@ -43,7 +43,7 @@ type Egdb = {
         "indexes": (number | number[])[]
     },
     "answers": {
-        "selector": string,
+        "selector"?: string,
         "indexesOrLiterals": (number | number[] | string)[]
     }
 }
@@ -56,7 +56,7 @@ Explanation:
     - `selector` (string): selector used to return matching elements from the puzzle HTML.  You can use the subset of jQuery [selectors](https://cheerio.js.org/docs/intro#selecting-elements) that are implemented by [Cheerio](https://cheerio.js.org/).
     - `indexes` ((number | number[])[]): indexes pointing to the locations of inputs within the match results.  Each element corresponds to one example and can either be a number or number array, in which case the matches will be combined.
 - `answers`
-    - `selector` (string): works similarly to `inputs.selector` but for answers
+    - `selector` (optional string): works similarly to `inputs.selector` but for answers. Required when any answer references an HTML index; omit it when answers are literal strings or empty index arrays.
     - `indexesOrLiterals` ((number | number[] | string)[]):  works similarly to - and must have the same length as - `inputs.indexes` but for answers.  **Important** elements may also be strings, in which case they will be treated as literals, but this should be avoided at all costs!  See [transformations](#transformations) below for options.
 
 ## Examples of EGDB Entries
@@ -193,9 +193,7 @@ Obviously the answer is 22 * 10 = 220 but *that result is never calculated in th
                 { "map": [
                     [{ "parseInt": [] }]
                 ] },
-                { "reduce": [
-                    [{ "multiply": [] }]
-                ] },
+                { "product": [] },
                 { "toString": [] }
             ],
             "appliesTo": [0, 1]
@@ -209,9 +207,8 @@ First, the selector `code` together with the nested array `[52, 53]` selects the
 `transforms` takes an array of objects, each of which declares a set of transformation functions and identifies which examples it applies to.  So, if different examples require different transformations, you can pass one object for each.  Here, the same transformation logic is applicable to the first two examples, so `appliesTo` = `[0, 1]`.  For the second example, the input array `['22', '10']` will go through the following steps:
 1) The `map` function iterates over the array, applying a function to each element
 2) `parseInt` converts each string to an integer, producing a new array of numbers: `[22, 10]`
-3) `reduce` aggregates all values.  It starts by setting the aggregate value to the first element of the array, then iterates over the rest of the elements, passing the aggregate and current values to a function, and finally sets the aggregate to the result of the function and continues to the next element.
-4) `multiply` multiplies the previous and current values and returns the product, `220`
-5) `toString` converts `220` to the string `'220'` and returns it
+3) `product` multiplies all values in the array, producing `220`
+4) `toString` converts `220` to the string `'220'` and returns it
 
 See the [transformations](#transformations) section for information about which functions are available.
 
@@ -251,36 +248,116 @@ Inputs and answers are often found inside `<code>` and/or `<em>` tags, so good c
 
 The following transformation functions are available for use with `inputs`, `answers` and `addtionalInfo`.  Each one expects a specific type as its `this` context, so you must chain functions such that the return type of one function matches the `this` type of the next.
 
-For `inputs`, the first function will always receive a string array and the last function must always return a string array.  **Tip** if you need to convert a string to a string array, add `{ "match": [".+", "g"] }` as the last function of your transformation series.
+For `inputs`, the first function will always receive a string array and the last function must always return a string array.  **Tip** if you need to return a string as a one-element array, add `{ "wrap": [] }` as the last function of your transformation series.
 
-For `answers` and `additionalInfo`, the first function will always receive a string and the last function must always return a string.
+For `answers`, the first function receives a string or an array of strings,
+depending on the selected indexes. For `additionalInfo`, it receives a string.
+Both pipelines must return a string.
+
+### Validation and Errors
+
+Definitions are validated before extraction, including transforms for parts
+that are not being run. Index lists must have matching lengths, `part1length`
+must be between zero and the example count, and selectors must be nonempty
+strings when supplied. Input and additional-info selectors are required;
+`answers.selector` may be omitted when no answer needs an HTML lookup (literal
+strings or empty index arrays). Omit the property rather than supplying `null`.
+`appliesTo` must contain valid zero-based example indexes; only one
+transform group per field may apply to a given example.
+
+Each pipeline step must contain exactly one supported operation with an array
+of arguments of the correct count and types. Nested pipelines are validated
+too. Index arguments must be integer numbers, not numeric strings. `multiply`
+continues to accept numeric strings, but rejects values that cannot be converted
+to finite numbers. Invalid regexes, regexes with no matches, missing selected
+elements, invalid input/output types, and non-finite arithmetic results cause
+errors rather than silently producing empty or invalid values.
+
+Errors identify the puzzle, field, example, and failing pipeline step where
+applicable, with nested argument paths or `map` row indexes and the original
+error retained as `cause`. All indexes in error messages are zero-based.
+For example: `EGDB 2015 day 20: answers example 0: step 1 (at): ...`.
+
+Only a missing puzzle definition triggers the default search strategy. Invalid
+JSON, malformed definitions, unreadable files, and extraction errors are
+reported. Missing `no-examples.json` files remain optional, but malformed or
+unreadable suppression files are reported.
+
+An explicit empty index list, such as `"indexesOrLiterals": [[]]`, can be used
+with `length` and `toString` to count zero items without referencing a missing
+element.
+
+For a literal answer with no HTML lookup, omit the answer selector and transforms:
+
+```json
+{
+    "answers": {
+        "indexesOrLiterals": ["0"]
+    }
+}
+```
 
 <a id="functions"></a>
 | Function | `this` | Argument 1 | Argument 2 | Returns |
 |----------|--------|------------|------------|---------|
 | at | array | index | | array element at `index` (negatives allowed) |
 | concat | string | ...strings | | concatenated string |
+| exampleIndex | any (ignored) | | | zero-based index of the current EGDB example |
+| format | (string \| number)[] | template | | string with positional placeholders replaced by array values |
 | join | array | separator | | array elements joined by `separator` |
 | length | string \| array | | | length of a string or number of elements in an array |
 | match | string | pattern | flags? | results of RegExp match |
 | multiply | undefined | multiplicand | multiplier | `multiplicand` * `multiplier` |
 | parseInt | string | | | parse integer from string |
+| pick | array | ...indexes | | array of selected elements in the requested order (negatives and duplicates allowed) |
+| product | number[] | | | product of all array elements |
 | replaceAll | string | oldValue | newValue | string with all occurrences of `oldValue` replaced by `newValue` |
 | slice | array | start | end? | array of elements from `start` until `end` (optional) |
 | split | string | separator | | array of strings divided from the original by `separator` |
 | substring | string | start | end? | part of the string from `start` until `end` (optional) |
-| toString | number | | | string representing the number value |
+| sum | number[] | | | sum of all array elements |
+| toString | string \| number | | | string representing the value |
 | toUpperCase | string | | | string converted to upper case |
+| wrap | string \| number | | | one-element array containing the original value |
 
 You can supply a function as the argument to another function, observing the `this` requirements.
 
-Additionally, there are two functions that operate on the whole array and accept an array of functions as their only argument:
+`{ "format": ["{0} players; last marble is worth {1} points"] }` inserts array
+values into a fixed string template. Placeholders use zero-based, non-negative
+integer indexes and may be repeated or reordered. Missing indexes cause an
+error. Only placeholders such as `{0}` are substituted; other text is literal,
+and inserted values are not interpreted as templates or expressions.
+Follow with `{ "wrap": [] }` to return a single input line, or `split` to turn a
+multiline template into input lines.
+
+`{ "exampleIndex": [] }` returns the current example's index in `inputs.indexes`,
+across both parts (it does not restart at zero for part 2). It is available in
+input, answer, and additional-info transforms and stays unchanged inside `map`
+and nested argument pipelines. For example, `{ "at": [[{ "exampleIndex": [] }]] }`
+selects the array element corresponding to the current example.
+Direct calls to `interpolate` must provide `{ exampleIndex: 0 }` (or another
+non-negative integer) as the third argument when using this operation.
+Missing or invalid context and nonempty arguments cause an error.
+
+For example, `{ "pick": [2, 0, -1, 0] }` selects the third, first, last, and first
+elements into a new array. Indexes must be integers within the array's bounds;
+invalid indexes cause an error. `{ "pick": [] }` returns an empty array.
+
+`{ "wrap": [] }` converts a string or number into a one-element array without
+splitting or changing it, including empty strings and embedded newlines. Use it
+after `join` to return a single input line instead of using a regex match.
+Arrays and missing values cause an error.
+
+`sum` and `product` require nonempty arrays of finite numbers. Convert extracted
+strings first with `{ "map": [[{ "parseInt": [] }]] }`. Empty arrays, non-numeric
+values, and non-arrays cause an error.
+
+Additionally, `map` operates on the whole array and accepts an array of functions as its only argument:
 
 <a id="array-functions"></a>
 | Function | `this` | Argument | Returns | Notes on Use |
 |----------|--------|----------|---------|--------------|
 | map | array | functions | array | each element will be used as the `this` context when calling functions |
-| reduce | array | functions | aggregate | only functions that take undefined as their `this` context are valid; currently only `multiply` matches this requirement |
 
 Many other functions could be added, but the goal is to support extracting examples from puzzles, not to build up the broadest library possible.
 

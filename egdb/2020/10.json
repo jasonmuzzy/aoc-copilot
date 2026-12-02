@@ -13,9 +13,7 @@
                 { "map": [
                     [{ "parseInt": [] }]
                 ] },
-                { "reduce": [
-                    [{ "multiply": [] }]
-                ] },
+                { "product": [] },
                 { "toString": [] }
             ],
             "appliesTo": [0, 1]

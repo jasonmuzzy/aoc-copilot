@@ -38,7 +38,7 @@ Try connecting to the network that uses self-signed certificates -- commonly a
 corporate network -- or removing the certificate from your .env file.
 `;
 
-function legacyRequest(method: string, path: string, cookie: string, ca?: string, formData?: string): Promise<string> {
+function legacyRequest(method: string, path: string, cookie: string, responseType: 'text' | 'buffer', ca?: string, formData?: string): Promise<string | Buffer> {
     return new Promise((resolve, reject) => {
         const options: RequestOptions = {
             hostname: "adventofcode.com",
@@ -47,14 +47,18 @@ function legacyRequest(method: string, path: string, cookie: string, ca?: string
             ca,
             headers: {
                 cookie,
-                "user-agent": "github.com/jasonmuzzy/aoc-copilot by aoc-copilot@outlook.com"
+                "user-agent": "github.com/jasonmuzzy/aoc-copilot by aoc-copilot@outlook.com",
+                ...(method === 'POST' && !!formData ? { "Content-Type": "application/x-www-form-urlencoded" } : {})
             },
         };
-        if (method === 'POST' && !!formData) options.headers!["Content-Type"] = "application/x-www-form-urlencoded";
         const req = stdRequest(options, res => {
-            let body = "";
-            res.on("data", chunk => body += chunk);
-            res.on("end", () => resolve(body));
+            const chunks: Buffer[] = [];
+            res.on("data", chunk => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+            res.on("error", reject);
+            res.on("end", () => {
+                const body = Buffer.concat(chunks);
+                resolve(responseType === 'buffer' ? body : body.toString('utf8'));
+            });
         });
         req.on('error', error => {
             if ((error as any)?.code === 'SELF_SIGNED_CERT_IN_CHAIN') { // https://www.reddit.com/r/typescript/comments/11yilc1/how_the_hell_do_you_handle_exceptions_in/
@@ -77,7 +81,9 @@ function legacyRequest(method: string, path: string, cookie: string, ca?: string
     });
 }
 
-async function request(method: string, path: string, cookie: string, ca?: string, formData?: string): Promise<string> {
+function request(method: string, path: string, cookie: string, ca?: string, formData?: string, responseType?: 'text'): Promise<string>;
+function request(method: string, path: string, cookie: string, ca: string | undefined, formData: string | undefined, responseType: 'buffer'): Promise<Buffer>;
+async function request(method: string, path: string, cookie: string, ca?: string, formData?: string, responseType: 'text' | 'buffer' = 'text'): Promise<string | Buffer> {
 
     // Check for NO_HTTP environment variable (e.g. in case of automated tests running in GitHub)
     const no_http = process.env.NO_HTTP?.toLowerCase() ?? 'false';
@@ -94,7 +100,7 @@ async function request(method: string, path: string, cookie: string, ca?: string
         // we can't set a cert chain with `fetch()`, can only disable cert
         // validation: https://github.com/orgs/nodejs/discussions/44038
         // so instead of doing that, use the previous version
-        return legacyRequest(method, path, cookie, ca, formData);
+        return legacyRequest(method, path, cookie, responseType, ca, formData);
     }
 
     const headers = new Headers();
@@ -125,7 +131,9 @@ async function request(method: string, path: string, cookie: string, ca?: string
             throw new Error(`HTTP ${response.status} - ${response.statusText}\nFetch Error`);
         }
 
-        const body = await response.text();
+        const body = responseType === 'buffer'
+            ? Buffer.from(await response.arrayBuffer())
+            : await response.text();
         return body;
     } catch (error: any) {
         if (error.code === 'SELF_SIGNED_CERT_IN_CHAIN') {

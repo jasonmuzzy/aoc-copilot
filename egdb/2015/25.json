@@ -9,9 +9,10 @@
                 { "join": [""] },
                 { "match": ["(?<=\\().*(?=, start)", "g"] },
                 { "at": [0] },
-                { "replaceAll": ["which ends up in row", "To continue, please consult the code grid in the manual.  Enter the code at row"] },
-                { "replaceAll": [")", "."] },
-                { "match": [".*", "g"] }
+                { "match": ["row (\\d+), column (\\d+)"] },
+                { "pick": [1, 2] },
+                { "format": ["To continue, please consult the code grid in the manual.  Enter the code at row {0}, column {1}."] },
+                { "wrap": [] }
             ], "appliesTo": [0]
         }]
     },

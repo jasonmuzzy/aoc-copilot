@@ -7,11 +7,10 @@
         "transforms": [
             { "functions": [
                 { "join": [""] },
-                { "match": ["boss .* \\d", "g"] },
-                { "at": [0] },
-                { "replaceAll": ["boss has", "Hit Points:"] },
-                { "replaceAll": [" hit points and", "\\nDamage:"] },
-                { "split": ["\\n"] }
+                { "match": ["boss has (\\d+) hit points and (\\d+) damage"] },
+                { "pick": [1, 2] },
+                { "format": ["Hit Points: {0}\nDamage: {1}"] },
+                { "split": ["\n"] }
             ], "appliesTo": [0]
             },
             { "functions": [
@@ -20,11 +19,9 @@
                     { "at": [0] }
                 ]] },
                 { "join": [""] },
-                { "match": ["boss .* \\d", "g"] },
-                { "at": [0] },
-                { "replaceAll": ["boss has", "Hit Points:"] },
-                { "replaceAll": [" hit points and", "\\nDamage:"] },
-                { "split": ["\\n"] }
+                { "match": ["\\d+", "g"] },
+                { "format": ["Hit Points: {0}\nDamage: {1}"] },
+                { "split": ["\n"] }
             ], "appliesTo": [1]
             }
         ]
@@ -35,7 +32,7 @@
         "transforms": [{
             "functions": [
                 { "map": [[{ "parseInt": [] }]] },
-                { "reduce": [[{ "add": [] }]] },
+                { "sum": [] },
                 { "toString": [] }
             ], "appliesTo": [0, 1]
         }]

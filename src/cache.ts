@@ -14,7 +14,7 @@ function cachedDays(subdir: 'examples' | 'puzzles') {
     return readdirSync(CACHE_DIR)
         .filter(dir => /^(?:\d{4})$/.test(dir) &&
             parseInt(dir) >= 2015 &&
-            parseInt(dir) <= new Date().getFullYear() - (new Date().getMonth() < 12 ? 1 : 0))
+            parseInt(dir) <= new Date().getFullYear() - (new Date().getMonth() < 11 ? 1 : 0))
         .map(Number)
         .sort((a, b) => a - b)
         .map(year => {
@@ -41,7 +41,7 @@ function remove(filePath: string) {
     return rm(pathname, { force: true });
 }
 
-async function write(filePath: string, data: string) {
+async function write(filePath: string, data: string | Buffer) {
     const pathname = join(CACHE_DIR, filePath);
     await mkdir(dirname(pathname), { recursive: true });
     return writeFile(pathname, data);
