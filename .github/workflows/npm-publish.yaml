@@ -1,8 +1,21 @@
 name: Release and Publish to NPM
 
 # npm version patch --no-git-tag-version
-# Then commit package.json and package-lock.json with matching versions, then
-# publish a GitHub release with a matching tag (e.g. v1.2.3).
+# Commit and push package.json and package-lock.json with matching versions, then
+
+# Option 1: Cut a release on github.com
+# Go to Releases > Draft a new release
+# Create tag v1.7.14 targeting main
+# Add release notes and click Publish release. Leave prerelease unchecked.
+# Check the Actions tab for the publish workflow.
+
+# Option 2: Use gh CLI
+# gh auth login --web --git-protocol ssh --skip-ssh-key
+# Press enter
+# In a remote environment it won't open a web browser so you may need to navigate to https://github.com/login/device on another device
+# Manually enter the one-time code
+# gh release create v1.7.14 --target main --draft --generate-notes
+# gh release edit v1.7.14 --draft=false
 
 on:
   release:
