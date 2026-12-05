@@ -1,6 +1,8 @@
 name: Release and Publish to NPM
 
 # npm version patch --no-git-tag-version
+# git add -A
+# git commit -m "2026 day 4"
 # Commit and push package.json and package-lock.json with matching versions, then
 
 # Option 1: Cut a release on github.com
