@@ -1,0 +1,22 @@
+{
+    "reason": "Implied answer",
+    "part1length": 1,
+    "inputs": {
+        "selector": "code",
+        "indexes": [4, 4]
+    },
+    "answers": {
+        "selector": "code",
+        "indexesOrLiterals": [15, [17, 20, 22]],
+        "transforms": [{
+            "functions": [
+                { "map": [
+                        [{ "parseInt": [] }]
+                ]},
+                { "product": [] },
+                { "toString": [] }
+            ],
+            "appliesTo": [1]       
+        }]
+    }
+}

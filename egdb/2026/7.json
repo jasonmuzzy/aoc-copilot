@@ -1,0 +1,12 @@
+{
+    "reason": "No part 2 example",
+    "part1length": 1,
+    "inputs": {
+        "selector": "code",
+        "indexes": [21]
+    },
+    "answers": {
+        "selector": "code",
+        "indexesOrLiterals": [56]
+    }
+}
